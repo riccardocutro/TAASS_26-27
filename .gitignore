@@ -1,24 +1,49 @@
-# Compiled class file
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# Java / Build (Maven & Gradle)
+target/
+build/
+.gradle/
+out/
 *.class
-
-# Log file
-*.log
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
 *.jar
 *.war
-*.nar
 *.ear
+*.nar
+!**/gradle/wrapper/gradle-wrapper.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# Frontend (Node.js)
+node_modules/
+dist/
+.next/
+coverage/
+
+# Segreti, ambienti e chiavi crittografiche
+.env
+.env.*
+!**/.env.example
+*.pem
+*.key
+*.jks
+*.p12
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# Log, crash JVM e archivi
+*.log
+hs_err_pid*
+replay_pid*
 *.zip
 *.tar.gz
 *.rar
 
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
-replay_pid*
+# Sistema operativo
+.DS_Store
+Thumbs.db
+Desktop.ini
