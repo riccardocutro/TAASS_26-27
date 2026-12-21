@@ -1,0 +1,395 @@
+openapi: 3.0.3
+info:
+  title: CineCore - Palinsesto Internal API
+  version: 0.1.0
+  description: >
+    API interne service-to-service esposte da palinsesto-service verso
+    biglietteria-service ed eventi-service. Non esposte al browser.
+servers:
+  - url: http://localhost:8082
+    description: Ambiente locale
+
+paths:
+  /internal/palinsesto/spettacoli/{spettacoloId}:
+    get:
+      summary: Dettagli essenziali di uno spettacolo (consumato da biglietteria)
+      parameters:
+        - name: spettacoloId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Spettacolo trovato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpettacoloRiepilogo'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /internal/palinsesto/spettacoli/{spettacoloId}/posti:
+    get:
+      summary: Elenco e stato aggiornato dei posti (consumato da biglietteria)
+      parameters:
+        - name: spettacoloId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Mappa posti dello spettacolo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MappaPostiResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /internal/palinsesto/spettacoli/{spettacoloId}/blocchi-posti:
+    post:
+      summary: Blocca temporaneamente uno o piu posti per il checkout (consumato da biglietteria)
+      description: >
+        Operazione atomica: o vengono bloccati tutti i posti richiesti oppure nessuno (409).
+        La durata del TTL e decisa da palinsesto-service (es. 10 minuti).
+      parameters:
+        - name: spettacoloId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreaBloccoPostiRequest'
+      responses:
+        '201':
+          description: Blocco creato (o gia creato per la stessa Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BloccoPostiResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /internal/palinsesto/blocchi-posti/{bloccoId}/conferma:
+    put:
+      summary: Conferma definitivamente il blocco trasformando i posti in VENDUTO
+      description: >
+        Idempotente: chiamate ripetute su un blocco gia CONFERMATO restituiscono 200.
+        Restituisce 409 se il blocco e scaduto o rilasciato.
+      parameters:
+        - name: bloccoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Blocco confermato
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BloccoPostiResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /internal/palinsesto/blocchi-posti/{bloccoId}:
+    delete:
+      summary: Rilascia un blocco temporaneo (es. pagamento fallito o abbandono)
+      description: >
+        Idempotente se il blocco e ancora ATTIVO o gia RILASCIATO/SCADUTO (204).
+        Restituisce 409 se il blocco e gia CONFERMATO.
+      parameters:
+        - name: bloccoId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Blocco rilasciato
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /internal/palinsesto/sale/disponibili:
+    get:
+      summary: Sale libere in una fascia oraria (consumato da eventi)
+      parameters:
+        - name: inizio
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: fine
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: capienzaMin
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Elenco sale disponibili
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SalaDisponibile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /internal/palinsesto/allocazioni-sala:
+    post:
+      summary: Riserva una sala per un evento B2B (consumato da eventi)
+      description: >
+        Operazione atomica: non affidarsi alla GET /sale/disponibili per garantire assenza
+        di conflitti. Restituisce 409 se la sala risulta occupata o indisponibile.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreaAllocazioneSalaRequest'
+      responses:
+        '201':
+          description: Allocazione creata (o gia creata per la stessa Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllocazioneSalaResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /internal/palinsesto/allocazioni-sala/{allocazioneId}:
+    delete:
+      summary: Rilascia una sala allocata (es. evento annullato)
+      parameters:
+        - name: allocazioneId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Allocazione rilasciata
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Richiesta non valida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    NotFound:
+      description: Risorsa non trovata
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Conflict:
+      description: Conflitto di stato o risorsa non disponibile
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+
+    SpettacoloRiepilogo:
+      type: object
+      required: [spettacoloId, titolo, salaId, inizio, fine, stato, prezzoBaseCentesimi]
+      properties:
+        spettacoloId:
+          type: string
+          format: uuid
+        titolo:
+          type: string
+        salaId:
+          type: string
+          format: uuid
+        inizio:
+          type: string
+          format: date-time
+        fine:
+          type: string
+          format: date-time
+        stato:
+          type: string
+          enum: [PROGRAMMATO, CANCELLATO, CONCLUSO]
+        prezzoBaseCentesimi:
+          type: integer
+          example: 1000
+
+    PostoDto:
+      type: object
+      required: [postoId, codice, stato]
+      properties:
+        postoId:
+          type: string
+          format: uuid
+        codice:
+          type: string
+          example: A1
+        stato:
+          type: string
+          enum: [LIBERO, BLOCCATO, VENDUTO]
+
+    MappaPostiResponse:
+      type: object
+      required: [spettacoloId, posti]
+      properties:
+        spettacoloId:
+          type: string
+          format: uuid
+        posti:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostoDto'
+
+    CreaBloccoPostiRequest:
+      type: object
+      required: [userId, postiIds]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        postiIds:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            format: uuid
+
+    BloccoPostiResponse:
+      type: object
+      required: [bloccoId, spettacoloId, postiIds, stato, scadeIl]
+      properties:
+        bloccoId:
+          type: string
+          format: uuid
+        spettacoloId:
+          type: string
+          format: uuid
+        postiIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        stato:
+          type: string
+          enum: [ATTIVO, CONFERMATO, RILASCIATO, SCADUTO]
+        scadeIl:
+          type: string
+          format: date-time
+
+    SalaDisponibile:
+      type: object
+      required: [salaId, nome, capienza]
+      properties:
+        salaId:
+          type: string
+          format: uuid
+        nome:
+          type: string
+          example: Sala 1
+        capienza:
+          type: integer
+          example: 120
+
+    CreaAllocazioneSalaRequest:
+      type: object
+      required: [eventoId, salaId, inizio, fine]
+      properties:
+        eventoId:
+          type: string
+          format: uuid
+        salaId:
+          type: string
+          format: uuid
+        inizio:
+          type: string
+          format: date-time
+        fine:
+          type: string
+          format: date-time
+
+    AllocazioneSalaResponse:
+      type: object
+      required: [allocazioneId, eventoId, salaId, inizio, fine, stato]
+      properties:
+        allocazioneId:
+          type: string
+          format: uuid
+        eventoId:
+          type: string
+          format: uuid
+        salaId:
+          type: string
+          format: uuid
+        inizio:
+          type: string
+          format: date-time
+        fine:
+          type: string
+          format: date-time
+        stato:
+          type: string
+          enum: [ATTIVA, RILASCIATA]
