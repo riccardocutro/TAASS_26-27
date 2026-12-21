@@ -1,4 +1,33 @@
 spring:
   application:
     name: eventi-service
-server.port: ${SERVER_PORT:8083}
+
+  # Database dedicato al servizio (database-per-service)
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/eventi}
+    username: ${DB_USERNAME:eventi}
+    password: ${DB_PASSWORD:eventi}
+
+  jpa:
+    hibernate:
+      # update: Hibernate crea/aggiorna le tabelle dalle entita (va bene per il prototipo)
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    # niente sessione JPA aperta per tutta la richiesta HTTP: le query restano nel service
+    open-in-view: false
+
+  # Broker RabbitMQ (AMQP 0-9-1)
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+
+server:
+  port: ${SERVER_PORT:8083}
+
+# Configurazione applicativa di CineCore (letta con @ConfigurationProperties)
+cinecore:
+  palinsesto:
+    base-url: ${PALINSESTO_BASE_URL:http://localhost:8082}
+    connect-timeout: ${PALINSESTO_CONNECT_TIMEOUT:2s}
+    read-timeout: ${PALINSESTO_READ_TIMEOUT:5s}
