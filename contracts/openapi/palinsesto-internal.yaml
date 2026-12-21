@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: CineCore - Palinsesto Internal API
-  version: 0.1.0
+  version: 0.2.0
   description: >
     API interne service-to-service esposte da palinsesto-service verso
     biglietteria-service ed eventi-service. Non esposte al browser.
@@ -132,7 +132,12 @@ paths:
 
   /internal/palinsesto/sale/disponibili:
     get:
-      summary: Sale libere in una fascia oraria (consumato da eventi)
+      summary: Sale utilizzabili in una fascia oraria (consumato da eventi)
+      description: >
+        Restituisce le sale libere nella fascia richiesta e anche quelle occupate da
+        spettacoli che palinsesto-service e in grado di riallocare in un'altra sala
+        (richiedeRiallocazione = true). Il risultato e solo informativo: la garanzia
+        di assenza di conflitti la da la POST /allocazioni-sala.
       parameters:
         - name: inizio
           in: query
@@ -166,10 +171,14 @@ paths:
 
   /internal/palinsesto/allocazioni-sala:
     post:
-      summary: Riserva una sala per un evento B2B (consumato da eventi)
+      summary: Opziona una sala per un evento B2B (consumato da eventi)
       description: >
+        Crea un'allocazione in stato OPZIONATA con scadenza (scadeIl, decisa da
+        palinsesto-service): lo slot resta bloccato per altri eventi, ma gli spettacoli
+        in conflitto NON vengono ancora spostati. Lo spostamento avviene solo alla conferma.
         Operazione atomica: non affidarsi alla GET /sale/disponibili per garantire assenza
-        di conflitti. Restituisce 409 se la sala risulta occupata o indisponibile.
+        di conflitti. Restituisce 409 se la sala e occupata e non riallocabile, oppure
+        se la capienza non e sufficiente per numeroPartecipanti.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -192,9 +201,42 @@ paths:
         '409':
           $ref: '#/components/responses/Conflict'
 
+  /internal/palinsesto/allocazioni-sala/{allocazioneId}/conferma:
+    put:
+      summary: Conferma l'allocazione; il palinsesto rialloca gli spettacoli in conflitto (consumato da eventi)
+      description: >
+        Porta l'allocazione da OPZIONATA a CONFERMATA e, se necessario, sposta gli
+        spettacoli in conflitto in un'altra sala.
+        Idempotente: chiamate ripetute su un'allocazione gia CONFERMATA restituiscono 200.
+        Restituisce 409 se l'opzione e scaduta o rilasciata, oppure se la riallocazione
+        non e piu possibile (es. le prevendite nel frattempo superano la capienza
+        della sala alternativa).
+      parameters:
+        - name: allocazioneId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Allocazione confermata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AllocazioneSalaResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
   /internal/palinsesto/allocazioni-sala/{allocazioneId}:
     delete:
-      summary: Rilascia una sala allocata (es. evento annullato)
+      summary: Rilascia un'opzione su una sala (es. preventivo rifiutato o scaduto)
+      description: >
+        Idempotente se l'allocazione e ancora OPZIONATA o gia RILASCIATA/SCADUTA (204).
+        Restituisce 409 se l'allocazione e gia CONFERMATA: l'annullamento di un evento
+        confermato richiede un flusso dedicato (fuori dal prototipo).
       parameters:
         - name: allocazioneId
           in: path
@@ -207,6 +249,8 @@ paths:
           description: Allocazione rilasciata
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
 
 components:
   parameters:
@@ -342,7 +386,7 @@ components:
 
     SalaDisponibile:
       type: object
-      required: [salaId, nome, capienza]
+      required: [salaId, nome, capienza, richiedeRiallocazione]
       properties:
         salaId:
           type: string
@@ -353,10 +397,16 @@ components:
         capienza:
           type: integer
           example: 120
+        richiedeRiallocazione:
+          type: boolean
+          description: >
+            true se la sala e occupata da spettacoli che verrebbero spostati
+            alla conferma dell'allocazione.
+          example: false
 
     CreaAllocazioneSalaRequest:
       type: object
-      required: [eventoId, salaId, inizio, fine]
+      required: [eventoId, salaId, inizio, fine, numeroPartecipanti]
       properties:
         eventoId:
           type: string
@@ -370,10 +420,14 @@ components:
         fine:
           type: string
           format: date-time
+        numeroPartecipanti:
+          type: integer
+          minimum: 1
+          example: 300
 
     AllocazioneSalaResponse:
       type: object
-      required: [allocazioneId, eventoId, salaId, inizio, fine, stato]
+      required: [allocazioneId, eventoId, salaId, inizio, fine, stato, scadeIl]
       properties:
         allocazioneId:
           type: string
@@ -392,4 +446,8 @@ components:
           format: date-time
         stato:
           type: string
-          enum: [ATTIVA, RILASCIATA]
+          enum: [OPZIONATA, CONFERMATA, RILASCIATA, SCADUTA]
+        scadeIl:
+          type: string
+          format: date-time
+          description: Scadenza dell'opzione (rilevante solo in stato OPZIONATA)
