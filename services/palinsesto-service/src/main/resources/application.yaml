@@ -14,3 +14,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8082}
+
+palinsesto:
+  blocchi:
+    ttl: 10m
