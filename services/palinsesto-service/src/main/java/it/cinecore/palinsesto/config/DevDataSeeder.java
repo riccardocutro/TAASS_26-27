@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
@@ -48,6 +49,8 @@ public class DevDataSeeder implements ApplicationRunner {
                 "PROGRAMMATO",
                 850
         );
+        insertPostiSala(SALA_1_ID, 12, 10);
+        insertPostiSala(SALA_2_ID, 8, 10);
     }
 
     private void insertSala(UUID id, String nome, int capienza) {
@@ -85,4 +88,25 @@ public class DevDataSeeder implements ApplicationRunner {
                 .param("prezzo", prezzoBaseCentesimi)
                 .update();
     }
+
+    private void insertPostiSala(UUID salaId, int numFile, int postiPerFila) {
+        for (int f = 0; f < numFile; f++) {
+            String fila = String.valueOf((char) ('A' + f));
+            for (int numero = 1; numero <= postiPerFila; numero++) {
+                String key = salaId + ":" + fila + ":" + numero;
+                UUID postoId = UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+                jdbcClient.sql("""
+                    INSERT INTO posti (id, sala_id, fila, numero)
+                    VALUES (:id, :salaId, :fila, :numero)
+                    ON CONFLICT DO NOTHING
+                    """)
+                        .param("id", postoId)
+                        .param("salaId", salaId)
+                        .param("fila", fila)
+                        .param("numero", numero)
+                        .update();
+            }
+        }
+    }
+
 }
