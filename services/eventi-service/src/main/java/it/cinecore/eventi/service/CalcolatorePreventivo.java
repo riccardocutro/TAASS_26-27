@@ -37,7 +37,7 @@ public class CalcolatorePreventivo {
         }
 
         long totale = costoSala(prenotazione, capienzaSala) + costoServizi(prenotazione);
-        long acconto = totale + PERCENTUALE_ACCONTO / 100;
+        long acconto = totale * PERCENTUALE_ACCONTO / 100;
 
         OffsetDateTime validoFino = adesso.plus(VALIDITA_MASSIMA);
         if (validoFino.isAfter(scadenzaOpzione)) {
