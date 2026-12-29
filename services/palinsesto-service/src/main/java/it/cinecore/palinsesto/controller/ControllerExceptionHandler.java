@@ -1,13 +1,12 @@
 package it.cinecore.palinsesto.controller;
 
-import it.cinecore.palinsesto.service.BloccoConflictException;
-import it.cinecore.palinsesto.service.BloccoNotFoundException;
-import it.cinecore.palinsesto.service.SpettacoloNotFoundException;
+import it.cinecore.palinsesto.service.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -83,5 +82,37 @@ public class ControllerExceptionHandler {
         pd.setTitle("Body non leggibile");
         return pd;
     }
+
+    @ExceptionHandler(SalaNotFoundException.class)
+    public ProblemDetail handleSalaNotFound(SalaNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Sala non trovata");
+        return pd;
+    }
+
+    @ExceptionHandler(AllocazioneNotFoundException.class)
+    public ProblemDetail handleAllocazioneNotFound(AllocazioneNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Allocazione sala non trovata");
+        return pd;
+    }
+
+    @ExceptionHandler(AllocazioneConflictException.class)
+    public ProblemDetail handleAllocazioneConflict(AllocazioneConflictException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        pd.setTitle("Conflitto sullo stato dell'allocazione o sulla sala");
+        return pd;
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ProblemDetail handleMissingParam(MissingServletRequestParameterException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Parametro obbligatorio mancante: " + ex.getParameterName()
+        );
+        pd.setTitle("Parametro mancante");
+        return pd;
+    }
+
 
 }
