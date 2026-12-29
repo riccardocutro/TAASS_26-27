@@ -32,6 +32,7 @@ public class BloccoPostiService {
     private final BloccoPostiDettaglioRepository dettaglioRepository;
     private final TransactionTemplate transactionTemplate;
     private final Duration bloccoTtl;
+    private final AllocazioneQueryRepository allocazioneQueryRepository;
 
     public BloccoPostiService(
             SpettacoloRepository spettacoloRepository,
@@ -40,7 +41,8 @@ public class BloccoPostiService {
             BloccoPostiRepository bloccoRepository,
             BloccoPostiDettaglioRepository dettaglioRepository,
             TransactionTemplate transactionTemplate,
-            @Value("${palinsesto.blocchi.ttl:10m}") Duration bloccoTtl
+            @Value("${palinsesto.blocchi.ttl:10m}") Duration bloccoTtl,
+            AllocazioneQueryRepository allocazioneQueryRepository
     ) {
         this.spettacoloRepository = spettacoloRepository;
         this.postoRepository = postoRepository;
@@ -49,6 +51,7 @@ public class BloccoPostiService {
         this.dettaglioRepository = dettaglioRepository;
         this.transactionTemplate = transactionTemplate;
         this.bloccoTtl = bloccoTtl;
+        this.allocazioneQueryRepository = allocazioneQueryRepository;
     }
 
     @Transactional(readOnly = true)
@@ -100,6 +103,8 @@ public class BloccoPostiService {
             List<UUID> postiOrdinati
     ) {
         Instant now = nowMicros();
+        allocazioneQueryRepository.lockSpettacoloForShare(spettacoloId);
+
         Spettacolo spettacolo = spettacoloRepository.findById(spettacoloId)
                 .orElseThrow(() -> new SpettacoloNotFoundException(spettacoloId));
 

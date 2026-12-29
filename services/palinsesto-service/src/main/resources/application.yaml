@@ -18,3 +18,5 @@ server:
 palinsesto:
   blocchi:
     ttl: 10m
+  allocazioni:
+      ttl: 24h
