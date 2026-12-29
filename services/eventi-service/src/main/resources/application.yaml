@@ -11,7 +11,7 @@ spring:
   jpa:
     hibernate:
       # update: Hibernate crea/aggiorna le tabelle dalle entita (va bene per il prototipo)
-      ddl-auto: ${JPA_DDL_AUTO:update}
+      ddl-auto: ${JPA_DDL_AUTO:validate}
     # niente sessione JPA aperta per tutta la richiesta HTTP: le query restano nel service
     open-in-view: false
 
