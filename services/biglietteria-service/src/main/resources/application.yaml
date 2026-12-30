@@ -1,4 +1,20 @@
 spring:
   application:
     name: biglietteria-service
-server.port: ${SERVER_PORT:8084}
+  datasource:
+    url: "jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:biglietteria_db}"
+    username: "${DB_USER:biglietteria_user}"
+    password: "${DB_PASS:change_me_biglietteria}"
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${SERVER_PORT:8084}
+
+clients:
+  palinsesto:
+    base-url: "${PALINSESTO_BASE_URL:http://localhost:8082}"
