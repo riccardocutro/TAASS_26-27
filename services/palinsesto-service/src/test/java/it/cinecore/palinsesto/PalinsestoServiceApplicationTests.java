@@ -1,13 +1,16 @@
 package it.cinecore.palinsesto;
 
+import it.cinecore.palinsesto.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-class PalinsestoServiceApplicationTests {
+class PalinsestoServiceApplicationTests extends AbstractIntegrationTest {
 
 	@Test
-	void contextLoads() {
+	void contextLoadsAndMigrationsApplied() {
+		Integer applied = jdbcClient.sql("SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE")
+				.query(Integer.class)
+				.single();
+		assertThat(applied).isGreaterThanOrEqualTo(3);
 	}
-
 }
