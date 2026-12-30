@@ -1,6 +1,6 @@
 package it.cinecore.palinsesto.controller;
 
-import it.cinecore.palinsesto.service.*;
+import it.cinecore.palinsesto.exception.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -10,6 +10,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -113,6 +114,15 @@ public class ControllerExceptionHandler {
         pd.setTitle("Parametro mancante");
         return pd;
     }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ProblemDetail handleResponseStatus(ResponseStatusException ex) {
+        String detail = ex.getReason() != null ? ex.getReason() : ex.getMessage();
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.getStatusCode(), detail);
+        pd.setTitle(ex.getStatusCode().toString());
+        return pd;
+    }
+
 
 
 }
