@@ -77,4 +77,8 @@ public class Spettacolo {
     public int getPrezzoBaseCentesimi() {
         return prezzoBaseCentesimi;
     }
+
+    public void cancella() {
+        this.stato = StatoSpettacolo.CANCELLATO;
+    }
 }

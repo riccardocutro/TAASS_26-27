@@ -1,4 +1,4 @@
-package it.cinecore.palinsesto.service;
+package it.cinecore.palinsesto.exception;
 
 import java.util.UUID;
 

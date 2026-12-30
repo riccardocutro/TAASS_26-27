@@ -1,4 +1,4 @@
-package it.cinecore.palinsesto.service;
+package it.cinecore.palinsesto.exception;
 
 public class BloccoConflictException extends RuntimeException {
     public BloccoConflictException(String message) {
