@@ -31,4 +31,17 @@ public class PalinsestoClient {
                 .retrieve()
                 .body(BloccoPostiResponse.class);
     }
+    public void confermaBloccoPosti(UUID bloccoId) {
+        palinsestoRestClient.put()
+                .uri("/internal/palinsesto/blocchi-posti/{bloccoId}/conferma", bloccoId)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
+    public void rilasciaBloccoPosti(UUID bloccoId) {
+        palinsestoRestClient.delete()
+                .uri("/internal/palinsesto/blocchi-posti/{bloccoId}", bloccoId)
+                .retrieve()
+                .toBodilessEntity();
+    }
 }
